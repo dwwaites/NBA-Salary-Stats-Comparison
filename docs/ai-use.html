@@ -6,7 +6,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
-<meta name="author" content="Replace with all group members’ names">
+<meta name="author" content="Drake Waites, Michael David Lawter, Brayden Canning">
 <meta name="description" content="A concise record of AI-supported work on this project.">
 
 <title>AI Use and Verification – STAT 330 Portfolio</title>
@@ -2639,10 +2639,10 @@ font-size: 0.88rem;
   <ul>
   <li><a href="#starting-point" id="toc-starting-point" class="nav-link active" data-scroll-target="#starting-point">Starting point</a></li>
   <li><a href="#substantive-prompts" id="toc-substantive-prompts" class="nav-link" data-scroll-target="#substantive-prompts">Substantive prompts</a></li>
-  <li><a href="#my-decisions" id="toc-my-decisions" class="nav-link" data-scroll-target="#my-decisions">My decisions</a></li>
+  <li><a href="#our-decisions" id="toc-our-decisions" class="nav-link" data-scroll-target="#our-decisions">Our decisions</a></li>
   <li><a href="#independent-verification" id="toc-independent-verification" class="nav-link" data-scroll-target="#independent-verification">Independent verification</a></li>
   <li><a href="#remaining-limitation" id="toc-remaining-limitation" class="nav-link" data-scroll-target="#remaining-limitation">Remaining limitation</a></li>
-  <li><a href="#other-ai-use-if-any" id="toc-other-ai-use-if-any" class="nav-link" data-scroll-target="#other-ai-use-if-any">Other AI use, if any</a></li>
+  <li><a href="#other-ai-use" id="toc-other-ai-use" class="nav-link" data-scroll-target="#other-ai-use">Other AI use</a></li>
   </ul>
 </nav>
     </div>
@@ -2666,7 +2666,7 @@ font-size: 0.88rem;
     <div>
     <div class="quarto-title-meta-heading">Author</div>
     <div class="quarto-title-meta-contents">
-             <p>Replace with all group members’ names </p>
+             <p>Drake Waites, Michael David Lawter, Brayden Canning </p>
           </div>
   </div>
     
@@ -2679,11 +2679,10 @@ font-size: 0.88rem;
 </header>
 
 
-<p>This page is a work log, not a second report. Short bullets are welcome. It is separate from the final case study and does not count toward the 750 to 1,000 word range.</p>
 <section id="starting-point" class="level2">
 <h2 class="anchored" data-anchor-id="starting-point">Starting point</h2>
 <p>ChatGPT 11/10/2026</p>
-<p><strong>Before using AI for the required extension, briefly state your question, course-based core model, baseline result, and the specific limitation or opportunity you wanted to address.</strong> The question this analysis seeks to answer is: How well can NBA players’ regular-season performance statistics predict their annual salaries from 2010 through 2025? The response variable is log(Salary), and the possible predictors include: points per game, assists, rebounds, age, games played, steals, blocks, and season fixed effects.</p>
+<p>The question this analysis seeks to answer is: How well can NBA players’ regular-season performance statistics predict their annual salaries from 2010 through 2025? The response variable is log(Salary), and the possible predictors include: points per game, assists, rebounds, age, games played, steals, blocks, and season fixed effects.</p>
 <p>The baseline model is an OLS regression of log(Salary) on points and season fixed effects. According to this model, one additional point per game is associated with an approximately 15% higher salary.</p>
 <p>A limitation of the model is an inability to capture effects that do not come from points per game alone. Also, this linear regression may not capture nonlinear relationships or interactions among predictors.</p>
 </section>
@@ -2702,35 +2701,40 @@ font-size: 0.88rem;
 <p>Your case-study page may still be a scaffold at this stage. Customize the title, author, research question, and data source, but final results are not required. Follow the publishing walkthrough below. The first publication requires several setup steps; later updates only require rendering, committing, and pushing again.</p>
 <p>The standard submission is a live GitHub Pages site. If you have an approved privacy, accessibility, or account constraint, submit the same publication-ready HTML and repository files privately through Canvas.</p>
 <p>Part of these instructions include submitting git, but most of them involve the AI extension and the planned extensions of techniques that we have learned in the course Prompt 2: We have not learned quantile regression and I dont think that we will, let me check the syllabus. For the extension analysis using things we’ve learned in class I was thinking using cross validation model selection to find the best model for out of sample prediction.</p>
+<p>Prompt 3: ok lets do that. what do you think that should be? give me a list of options. i would assume lets expand on our final model right? or i guess we could use the lasso reduced model</p>
+<p>Prompt 4: so its a lot easier to just run the random forest regression on dat and compare that to the reduced model chosen by LASSO, ignoring the interaction model completely</p>
+<p>Prompt 5: ok, lets do that, its seems easier and like much more defensible option. idk how to do any random forest regression, so its up to you to show me how to do that</p>
 <blockquote class="blockquote">
 <p>Response from ChatGPT (summarized by the AI) ChatGPT suggested using cross-validation and variable selection as the foundation of our analysis, with the primary objective of identifying a multiple linear regression model that minimizes out-of-sample prediction error. It recommended comparing candidate models using criteria such as BIC for variable selection and cross-validated RMSE to evaluate predictive accuracy.</p>
 </blockquote>
 <p>For the beyond-course extension, ChatGPT proposed two methods: elastic net regression and random forest regression. Elastic net combines LASSO and ridge regularization to address multicollinearity and reduce overfitting, which could be useful given the correlations between NBA performance statistics such as points, minutes, and assists. Random forest regression was suggested as an alternative because it uses an ensemble of decision trees to capture nonlinear relationships and interactions among predictors without explicitly specifying those relationships in the model.</p>
 <p>ChatGPT recommended random forest regression as the more interesting extension for our project, since it would allow us to compare the predictive performance of a traditional linear regression model against a more flexible, nonlinear approach. Both models could be evaluated using the same out-of-sample prediction metrics to determine whether the additional complexity provides a meaningful improvement in salary prediction.</p>
+<p>Response from ChatGPT (12/10/2026) ChatGPT initially recommended comparing the random forest with several course-based models. We narrowed the comparison to the random forest and the main-effects linear regression refitted using the 13 predictors selected by LASSO. ChatGPT provided R code using the ranger package to fit a 500-tree forest and compare both models on the same held-out observations using five-fold cross-validation repeated five times.</p>
+<p>When the code encountered a position category that appeared only once, ChatGPT helped us revise the comparison. We combined the two rarest position categories into Other and assigned folds within each position category. The forest’s mean RMSE was 0.863, compared with 0.939 for the linear model, an 8.1% reduction on the log-salary scale. ChatGPT helped us interpret that result as better prediction for held-out player-season records under our validation setup. Because records from the same player could appear in different folds, performance on entirely new players remains an open question.</p>
 </section>
-<section id="my-decisions" class="level2">
-<h2 class="anchored" data-anchor-id="my-decisions">My decisions</h2>
+<section id="our-decisions" class="level2">
+<h2 class="anchored" data-anchor-id="our-decisions">Our decisions</h2>
 <ul>
-<li><p><strong>Accepted:</strong> What useful advice did you use?</p></li>
-<li><p><strong>Changed:</strong> What did you adapt to fit your data or goals?</p></li>
-<li><p><strong>Rejected or corrected:</strong> What advice was unsuitable, unnecessary, or wrong?</p></li>
+<li><p>The advice we used was to use random forest regression, in order to capture nonlinear relationships and interactions among player statistics without having to define each interaction in advance.</p></li>
+<li><p>We adapted the advice from AI to limit model comparisons to only prediction error and, chose to not retrain a new model so as to be able to more fully compare more model metrics.</p></li>
+<li><p>We decided to not compare the random forest regression with both models that we had fitted and instead chose to only compare it to the LASSO reduced model.</p></li>
 </ul>
-<p><strong>Connection to the final case study:</strong> Identify where the extension’s method and result appear on the final page and how they strengthen the course-based analysis.</p>
+<p>The extension methods and results appear under the last section of analysis, labeled “Random Forest Regression using AI”. The results strengthen this analysis by showing that capturing non-linear relationships between predictors and salary can reduce prediction error in our model.</p>
 </section>
 <section id="independent-verification" class="level2">
 <h2 class="anchored" data-anchor-id="independent-verification">Independent verification</h2>
 <ol type="1">
-<li><strong>Check and result:</strong> https://docs.nvidia.com/heavyai/heavyml-beta/regression-algorithms/random-forest-regression This first source is a discussion of random forest regression and how it can be used to create a better prediction by combining the results of a large number of decision trees. The sources states that by training each tree on randomly selected subsets of the data we can reduce overfitting.</li>
-<li><strong>Check and result:</strong> https://www.datacamp.com/tutorial/random-forest-regression This source details how random forest regression can help push through noisy data, or not clearly defined relationships. It explains how each tree being trained on a randomly sampled subset of the original dataset allows each decision tree to learn different patterns, and to not just repeat the same structure.</li>
+<li>https://docs.nvidia.com/heavyai/heavyml-beta/regression-algorithms/random-forest-regression This first source is a discussion of random forest regression and how it can be used to create a better prediction by combining the results of a large number of decision trees. The sources states that by training each tree on randomly selected subsets of the data we can reduce overfitting.</li>
+<li>https://www.datacamp.com/tutorial/random-forest-regression This source details how random forest regression can help push through noisy data, or not clearly defined relationships. It explains how each tree being trained on a randomly sampled subset of the original dataset allows each decision tree to learn different patterns, and to not just repeat the same structure.</li>
 </ol>
 </section>
 <section id="remaining-limitation" class="level2">
 <h2 class="anchored" data-anchor-id="remaining-limitation">Remaining limitation</h2>
-<p><strong>State one important uncertainty, failure mode, or limitation that remains.</strong></p>
+<p>We split data by player-season record, so the same player could appear in both the training and the validation sets. Because of this, reported prediction errors may be too high.</p>
 </section>
-<section id="other-ai-use-if-any" class="level2">
-<h2 class="anchored" data-anchor-id="other-ai-use-if-any">Other AI use, if any</h2>
-<p><strong>Briefly disclose earlier debugging, proofreading, or other AI assistance. Write “None” if there was no other use.</strong></p>
+<section id="other-ai-use" class="level2">
+<h2 class="anchored" data-anchor-id="other-ai-use">Other AI use</h2>
+<p>AI was also used to help write and debug unfamiliar code throughout the entire analysis.</p>
 
 
 </section>

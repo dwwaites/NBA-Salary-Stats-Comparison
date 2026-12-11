@@ -54,9 +54,6 @@ names(nba)
 ## One useful first look
 
 ```{r}
-# Create one figure that directly informs your research question.
-# Include a useful title, labels, units, and accessible colors.
-```
 ggplot(nba, aes(x = PTS, y = Salary)) +
   geom_point(alpha = 0.2) +
   geom_smooth(method = "loess", se = TRUE) +
@@ -67,9 +64,6 @@ ggplot(nba, aes(x = PTS, y = Salary)) +
     y = "Annual salary (logarithmic scale)"
   ) +
   theme_minimal()
-```
-
-
 ```
 
 **In two to four sentences, explain the most important pattern. Do not make a causal claim unless the study design supports one.**

@@ -1,16 +1,14 @@
 ---
 title: "AI Use and Verification"
 description: "A concise record of AI-supported work on this project."
-author: "Replace with all group members' names"
+author: "Drake Waites, Michael David Lawter, Brayden Canning"
 ---
 
-This page is a work log, not a second report. Short bullets are welcome. It is separate from the final case study and does not count toward the 750 to 1,000 word range.
 
 ## Starting point
 
 ChatGPT 11/10/2026
 
-**Before using AI for the required extension, briefly state your question, course-based core model, baseline result, and the specific limitation or opportunity you wanted to address.**
 The question this analysis seeks to answer is: How well can NBA players' regular-season performance statistics predict their annual salaries from 2010 through 2025? The response variable is log(Salary), and the possible predictors include: points per game, assists, rebounds, age, games played, steals, blocks, and season fixed effects. 
 
 The baseline model is an OLS regression of log(Salary) on points and season fixed effects. According to this model, one additional point per game is associated with an approximately 15% higher salary. 
@@ -22,6 +20,7 @@ A limitation of the model is an inability to capture effects that do not come fr
 Paste the exact prompts that shaped the extension. Include the customized extension-selection prompt from the checkpoint and any important implementation follow-ups. Delete unused prompt blocks.
 
 > Prompts used to get a response from ChatGPT:
+
 Prompt 1:
 Ok. Now that we have the proposal submitted and published to git, what I have to do is this: By the checkpoint, submit:
 
@@ -38,6 +37,15 @@ Part of these instructions include submitting git, but most of them involve the 
 Prompt 2:
 We have not learned quantile regression and I dont think that we will, let me check the syllabus. For the extension analysis using things we've learned in class I was thinking using cross validation model selection to find the best model for out of sample prediction.
 
+Prompt 3:
+ok lets do that. what do you think that should be? give me a list of options. i would assume lets expand on our final model right? or i guess we could use the lasso reduced model
+
+Prompt 4:
+so its a lot easier to just run the random forest regression on dat and compare that to the reduced model chosen by LASSO, ignoring the interaction model completely
+
+Prompt 5:
+ok, lets do that, its seems easier and like much more defensible option. idk how to do any random forest regression, so its up to you to show me how to do that
+
 
 > Response from ChatGPT (summarized by the AI)
 ChatGPT suggested using cross-validation and variable selection as the foundation of our analysis, with the primary objective of identifying a multiple linear regression model that minimizes out-of-sample prediction error. It recommended comparing candidate models using criteria such as BIC for variable selection and cross-validated RMSE to evaluate predictive accuracy.
@@ -46,26 +54,32 @@ For the beyond-course extension, ChatGPT proposed two methods: elastic net regre
 
 ChatGPT recommended random forest regression as the more interesting extension for our project, since it would allow us to compare the predictive performance of a traditional linear regression model against a more flexible, nonlinear approach. Both models could be evaluated using the same out-of-sample prediction metrics to determine whether the additional complexity provides a meaningful improvement in salary prediction.
 
-## My decisions
+Response from ChatGPT (12/10/2026)
+ChatGPT initially recommended comparing the random forest with several course-based models. We narrowed the comparison to the random forest and the main-effects linear regression refitted using the 13 predictors selected by LASSO. ChatGPT provided R code using the ranger package to fit a 500-tree forest and compare both models on the same held-out observations using five-fold cross-validation repeated five times.
 
-- **Accepted:** What useful advice did you use?
+When the code encountered a position category that appeared only once, ChatGPT helped us revise the comparison. We combined the two rarest position categories into Other and assigned folds within each position category. The forest’s mean RMSE was 0.863, compared with 0.939 for the linear model, an 8.1% reduction on the log-salary scale. ChatGPT helped us interpret that result as better prediction for held-out player-season records under our validation setup. Because records from the same player could appear in different folds, performance on entirely new players remains an open question.
 
-- **Changed:** What did you adapt to fit your data or goals?
-- **Rejected or corrected:** What advice was unsuitable, unnecessary, or wrong?
+## Our decisions
 
-**Connection to the final case study:** Identify where the extension's method and result appear on the final page and how they strengthen the course-based analysis.
+- The advice we used was to use random forest regression, in order to capture nonlinear relationships and interactions among player statistics without having to define each interaction in advance. 
+
+- We adapted the advice from AI to limit model comparisons to only prediction error and, chose to not retrain a new model so as to be able to more fully compare more model metrics. 
+
+- We decided to not compare the random forest regression with both models that we had fitted and instead chose to only compare it to the LASSO reduced model. 
+
+The extension methods and results appear under the last section of analysis, labeled "Random Forest Regression using AI". The results strengthen this analysis by showing that capturing non-linear relationships between predictors and salary can reduce prediction error in our model. 
 
 ## Independent verification
 
-1. **Check and result:** https://docs.nvidia.com/heavyai/heavyml-beta/regression-algorithms/random-forest-regression
+1. https://docs.nvidia.com/heavyai/heavyml-beta/regression-algorithms/random-forest-regression
 This first source is a discussion of random forest regression and how it can be used to create a better prediction by combining the results of a large number of decision trees. The sources states that by training each tree on randomly selected subsets of the data we can reduce overfitting. 
-2. **Check and result:** https://www.datacamp.com/tutorial/random-forest-regression
+2.  https://www.datacamp.com/tutorial/random-forest-regression
 This source details how random forest regression can help push through noisy data, or not clearly defined relationships. It explains how each tree being trained on a randomly sampled subset of the original dataset allows each decision tree to learn different patterns, and to not just repeat the same structure. 
 
 ## Remaining limitation
 
-**State one important uncertainty, failure mode, or limitation that remains.**
+We split data by player-season record, so the same player could appear in both the training and the validation sets. Because of this, reported prediction errors may be too high. 
 
-## Other AI use, if any
+## Other AI use
 
-**Briefly disclose earlier debugging, proofreading, or other AI assistance. Write “None” if there was no other use.**
+AI was also used to help write and debug unfamiliar code throughout the entire analysis. 

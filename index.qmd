@@ -1,76 +1,466 @@
 ---
-title: "Replace with a specific, informative title"
-subtitle: "Replace with one sentence that tells readers why the question matters"
-author: "Replace with all group members' names"
-date: last-modified
-description: "Replace with a brief description for link previews."
+title: "Does Performance Pay? Basketball Salaries Analysis"
+subtitle: "An analysis of player performance on player salary"
+author: "Drake Waites, Michael David Lawter, Brayden Canning"
+date: 12/10/26
+description: "Predicting NBA player salaries from regular-season statistics, 2010–2025."
 ---
 
-**Narrative word count:** Replace with a number from 750 to 1,000.
+**Word Count:**997
 
-::: {.callout-tip}
-This template suggests one way to tell the story. You may rename, combine, or reorder headings and add, remove, or move code chunks. Use plots, tables, selected model output, and prose in whatever combination best communicates your evidence. Keep every required part easy to find, use no more than four primary figures or tables, and delete this note and all bold prompts before submitting.
-:::
+## How well can NBA players' regular-season performance statistics predict their annual salaries from 2010 through 2025?
 
-## The question
+This project will investigate the question: How well can NBA players' regular-season performance statistics predict their annual salaries from 2010 through 2025? For basketball fans, analysts, and NBA front offices, this study examines how closely regular-season performance tracks player compensation.
 
-**In one or two short paragraphs, introduce the setting, audience, focused research question, data source, observational unit, response, important predictors, and one important data limitation. Lead with what makes the question worth answering.**
+The response variable is annual salary (Salary). Important candidate predictors include points per game (PTS), assists (AST), rebounds (TRB), minutes played per game (MP), age (Age), games played (G), steals (STL), and blocks (BLK). Season (Year) will also be considered because salary levels and league conditions change over time. There are 28 possible predictors to choose from in the dataset. Each observation in the dataset represents a player, catalogued with the season and team. 6,577 complete observations are used throughout this analysis. 
 
-## What the baseline shows
 
-**Describe and justify a simple course-based baseline regression model. Interpret the result that best establishes the rest of the story, including its direction, magnitude, scale, and uncertainty. Explain one limitation or unresolved pattern that motivates deeper analysis.**
+## The baseline model shows that PTS has a large association on salary
+
+A simple baseline regression model used to model the relationship uses PTS and Year indicator variables to allow salary levels to differ by year. In the model, the estimate for the coefficient on PTS is interpreted to mean that, on average, each additional point per game scored is associated with a 14.4% increase in player salary, with a 95% confidence interval of [13.9, 14.9], holding all else constant. The coefficient is statistically significant. 
+
+We check the baseline model by examining the residuals. There appears to be evidence that normality is violated in this model.  There are a few limitations of this model. One of the most important is that only using PTS limits severely the impact a player has that is being captured in the model. 
 
 ```{r}
-# Load packages and data, document preparation, and fit the baseline.
+#| results: hide
+library(tidyverse)
+library(glmnet)
+library(broom)
+library(ranger)
+
+nba <- read_csv("NBA Player Stats and Salaries_2010-2025.csv")
+
+tibble(
+  observations = nrow(nba),
+  variables = ncol(nba),
+  unique_players = n_distinct(nba$Player),
+  seasons = n_distinct(nba$Year),
+  missing_salary = sum(is.na(nba$Salary)),
+  missing_points = sum(is.na(nba$PTS))
+)
+
+names(nba)
+
+ggplot(nba, aes(x = PTS, y = Salary)) +
+  geom_point(alpha = 0.2) +
+  geom_smooth(method = "loess", se = TRUE) +
+  scale_y_log10(labels = scales::label_dollar()) +
+  labs(
+    title = "NBA Player Salary and Points per Game, 2010–2025",
+    x = "Points per game",
+    y = "Annual salary (logarithmic scale)"
+  ) +
+  theme_minimal()
+
+dat_rows <- nba |>
+  mutate(.row_id = row_number()) |>
+  select(-Player, -Team) |>
+  mutate(Year = factor(Year)) |>
+  drop_na()
+
+player_group <- nba$Player[dat_rows$.row_id]
+dat <- dat_rows |>
+  select(-.row_id)
+
+stopifnot(
+  length(player_group) == nrow(dat),
+  !anyNA(player_group)
+)
+
 ```
 
 ```{r}
-# Show a primary figure or table only if it helps answer the question.
+#| results: hide
+#| fig-show: hide
+
+# Fit the baseline and display only the output needed below.
+
+baseline_model <- lm(log(Salary) ~ PTS + factor(Year), data = dat)
+
+pts_estimate <- coef(baseline_model)["PTS"]
+pts_interval <- confint(baseline_model)["PTS", ]
+
+tibble(
+  term = "Points per game",
+  estimated_percent_difference = 100 * (exp(pts_estimate) - 1),
+  lower_95_percent = 100 * (exp(pts_interval[1]) - 1),
+  upper_95_percent = 100 * (exp(pts_interval[2]) - 1)
+)
+
+
+plot(baseline_model, which = 1)  # Residuals vs fitted
+plot(baseline_model, which = 2)  # Normal Q-Q
 ```
 
-## Going beyond the baseline
 
-**Use two STAT 330 method families. Give each part a descriptive heading that states the question or finding, not an assignment label. Explain why you chose each method, how you checked it, and what it adds to the answer.**
+### By using LASSO regression with cross validation, we choose a reduced model with high predictive power and fewer predictors
 
-### Replace with a question or finding
-
-**Present one method and its most useful evidence.**
+We use LASSO regression with cross validation to choose a reduced model. There are 28 total predictors that we can choose from. LASSO regression is used to shrink coefficients that do not supply enough independent information to zero. Cross validation is used to pick the lambda value with the smallest MSE. Two models are compared, the lambda value that gives the smallest MSE and the lambda value that gives MSE within one standard error of the smallest MSE. The chosen model uses the lambda from the second model, chosen because of the large reduction in number of predictors (from 28 to 13) with only losing a small amount of predictive power. Importantly, the suggested LASSO model chose to shrink some levels of both 'Year' and 'Position' to zero. Partial F-tests were ran to determine if the factor as a whole improved model fit; in both cases it did, and the entire factor was retained in the reduced model. 
 
 ```{r}
-# Analysis code for this part.
+#| results: hide
+x <- model.matrix(log(Salary) ~ ., data = dat)[, -1]
+y <- log(dat$Salary)
+set.seed(123)
+
+# Perform LASSO CV
+lasso_cv <- cv.glmnet(x, y, family = "gaussian", alpha = 1, type.measure = "mse")
+plot(lasso_cv)
+
+lasso_cv$lambda.min
+coef(lasso_cv, s = "lambda.min")
+lasso_cv$lambda.1se
+coef(lasso_cv, s = "lambda.1se")
+
+# Compare the two models
+
+# Number of coefficients
+sum(coef(lasso_cv, s = "lambda.min")[-1, ] != 0)
+sum(coef(lasso_cv, s = "lambda.1se")[-1, ] != 0)
+
+# Compare MSE  
+mse_min <- lasso_cv$cvm[lasso_cv$lambda == lasso_cv$lambda.min]
+mse_1se <- lasso_cv$cvm[lasso_cv$lambda == lasso_cv$lambda.1se]
+100 * (mse_1se / mse_min - 1)
+
+
+# Chosen reduced model based on LASSO CV
+reduced_model <- lm(
+  log(Salary) ~ Year + Pos + Age + G + GS + FGA +
+    `3P` + `eFG%` + `FT%` + DRB + AST + BLK + PTS,
+  data = dat
+)
+summary(reduced_model)
+
+# Partial F-tests to determine if entire factors should be kept, even if some coefficients would be shrunk to zero by LASSO
+drop1(reduced_model, test = "F")[c("Year", "Pos"), ]
 ```
 
-### Replace with another question or finding
+### By using interacting PTS and Age, and Year and 3P, we can improve model fit. 
 
-**Present a method from a different family and its most useful evidence. Combine this with the preceding subsection if that creates a clearer story.**
+
+We test 3 different interaction terms in order to improve model fit. We check 3 different interactions: PTS and Age, Year and 3P, and Pos and BLK. We reason that the effect that PTS has on Salary will likely be different for different age groups; a 20 year old scoring 15 PTS has different value than a 35 year old scoring 15 PTS. We also reason that due to the change in value of 3 Pointers across the league over the years, the effect of 3P on salary may vary by year. We reason that BLK may impact salary differently depending on position group; a center getting 2 BLK a game may be treated differently than a guard who has 2 BLK per game. We fit a model with all three interaction terms, and then test each term while retaining the other two. We find that Pos:BLK does not improve model fit, but the other two interaction terms do improve model fit. 
+
+The coefficient for the interaction term for PTS and Age is 0.00423, meaning that per additional year of age, there is a 0.423% stronger association PTS-salary association, holding all else constant. The Year and 3P interaction terms vary significantly, but most are positive, with some being negative. Each Year coefficient measures a difference from the reference season's slope, allowing for the slope of each year to differ from the reference year.  
+
+Importantly, this final model does not necessarily improve prediction. Rather, this model fits the data better, as shown by the increase in adjusted R-squared (from 0.537 to 0.544) and the results from the partial F-tests. 
 
 ```{r}
-# Analysis code for this part.
+#| results: hide
+# Screen three interactions with a basketball rationale.
+candidate_interaction_model <- update(
+  reduced_model,
+  . ~ . + Age:PTS + Pos:BLK + Year:`3P`,
+  data = dat
+)
+
+# Confirm the models use the same observations.
+stopifnot(
+  identical(
+    rownames(model.frame(reduced_model)),
+    rownames(model.frame(candidate_interaction_model))
+  )
+)
+
+# Do the three interactions jointly improve fit?
+anova(reduced_model, candidate_interaction_model)
+
+# Test each interaction while the other two remain in the model.
+term_tests <- as.data.frame(
+  drop1(candidate_interaction_model, test = "F")
+)
+term_tests$term <- rownames(term_tests)
+
+interaction_tests <- term_tests[
+  grepl(":", term_tests$term, fixed = TRUE),
+  ,
+  drop = FALSE
+]
+
+interaction_tests$p_holm <- p.adjust(
+  interaction_tests$`Pr(>F)`,
+  method = "holm"
+)
+
+interaction_tests[, c("term", "Df", "F value", "Pr(>F)", "p_holm")]
+
+# Keep the two interactions supported by the screening results.
+final_interaction_model <- update(
+  reduced_model,
+  . ~ . + Age:PTS + Year:`3P`,
+  data = dat
+)
+
+# Compare the final interaction model with the main effects model.
+anova(reduced_model, final_interaction_model)
+
+# Check whether adding Pos:BLK to the final model is worthwhile.
+anova(final_interaction_model, candidate_interaction_model)
+
+# Summarize fit and complexity.
+data.frame(
+  model = c(
+    "Main effects",
+    "Main effects + Age:PTS + Year:3P",
+    "Main effects + all three interactions"
+  ),
+  n = c(
+    nobs(reduced_model),
+    nobs(final_interaction_model),
+    nobs(candidate_interaction_model)
+  ),
+  AIC = c(
+    AIC(reduced_model),
+    AIC(final_interaction_model),
+    AIC(candidate_interaction_model)
+  ),
+  adjusted_R2 = c(
+    summary(reduced_model)$adj.r.squared,
+    summary(final_interaction_model)$adj.r.squared,
+    summary(candidate_interaction_model)$adj.r.squared
+  )
+)
 ```
 
-## A new direction with AI
+```{r}
+# Interaction plot for Age:PTS
 
-**Explain the need revealed by your preliminary course-based work, the extension you implemented with AI support, and what it contributes to the same research question. Show its substantive result on this page and summarize your independent checks. If the extension is an untaught comparator, evaluate it against the core course-based model. Link to the AI-use record instead of placing a transcript here.**
+# Set other predictors to typical values.
+typical <- dat |>
+  summarise(across(
+    where(is.numeric),
+    function(x) median(x, na.rm = TRUE)
+  ))
 
-We plan to use AI to help implement a random forest regression model to predict players salaries. Random forests are capable of predicting nonlinear relationships between predictors without having to specify those relationships in the model. 
+typical$Year <- factor(
+  names(which.max(table(dat$Year))),
+  levels = final_interaction_model$xlevels$Year
+)
 
-We will compare the random forest model against our best course-based linear regression model. In this way, we can investigate if a nonlinear model approach improves out of sample prediction. 
+typical$Pos <- factor(
+  names(which.max(table(dat$Pos))),
+  levels = final_interaction_model$xlevels$Pos
+)
 
+# Choose representative ages and a central range of PTS values.
+age_values <- unique(as.numeric(
+  quantile(dat$Age, c(0.25, 0.50, 0.75), na.rm = TRUE)
+))
+
+pts_values <- seq(
+  quantile(dat$PTS, 0.05, na.rm = TRUE),
+  quantile(dat$PTS, 0.95, na.rm = TRUE),
+  length.out = 100
+)
+
+plot_grid <- tidyr::expand_grid(
+  Age = age_values,
+  PTS = pts_values
+) |>
+  mutate(
+    age_group = factor(
+      paste("Age", Age),
+      levels = paste("Age", age_values)
+    )
+  )
+
+# Predict from the final model, holding the remaining predictors fixed.
+newdata <- typical[rep(1, nrow(plot_grid)), , drop = FALSE]
+newdata$Age <- plot_grid$Age
+newdata$PTS <- plot_grid$PTS
+
+predictions <- predict(
+  final_interaction_model,
+  newdata = newdata,
+  interval = "confidence"
+)
+
+plot_data <- dplyr::bind_cols(
+  plot_grid,
+  as.data.frame(predictions)
+)
+
+# Plot fitted log salary and confidence intervals.
+ggplot(plot_data, aes(x = PTS, y = fit, color = age_group, fill = age_group)) +
+  geom_ribbon(aes(ymin = lwr, ymax = upr), alpha = 0.15, color = NA) +
+  geom_line(linewidth = 1) +
+  labs(
+    title = "The PTS–salary association varies with age",
+    subtitle = "Other predictors held at typical values; bands show confidence intervals",
+    x = "Points per game",
+    y = "Fitted log annual salary",
+    color = "Age",
+    fill = "Age"
+  ) +
+  theme_minimal()
+```
+
+## Random Forest Regression using AI
+
+The previous course based extensions give evidence that not all the relationships between variables are the same and should be evaluated the same. For this reason, a more flexible model may be better able to define the relationships between predictors and how they are associated with Salary. A random forest regression is a much more flexible model that is capable of modeling these relationships. We investigated random forest regression and discovered that through random forest regression we can both reduce overfitting and push through noisy data to discover relationships that are not clearly defined. 
+
+From the results of the random forest regression we see evidence that modeling for non-linear relationships is useful for predictions. The result from the random forest regression is a decrease in mean cross validated RMSE, and a decrease in prediction error. The reduced model selected by LASSO has a mean RMSE of 0.939, the random forest model has a mean RMSE of 0.863. We checked both of these results by recalculating RMSE, and by calculating out-of-bag RMSE. Both of these checks confirm our results.  
 
 
 ```{r}
-# Implement the verified extension or show its most useful result.
+# Create a modeling dataset with legal column names.
+# Both models use the same 13 predictors and log-salary response.
+cv_dat <- dat |>
+  transmute(
+    log_salary = log(Salary),
+    Year = factor(Year),
+    Pos = forcats::fct_lump_min(
+      factor(Pos),
+      min = 5,
+      other_level = "Other"
+    ),
+    Age, G, GS, FGA,
+    threeP = `3P`,
+    eFG = `eFG%`,
+    FT = `FT%`,
+    DRB, AST, BLK, PTS
+  )
+
+model_formula <- log_salary ~ Year + Pos + Age + G + GS + FGA +
+  threeP + eFG + FT + DRB + AST + BLK + PTS
+
+n_folds <- 5
+n_repeats <- 5
+
+# Every position needs at least two observations so it can appear
+# in training data when one fold is held out.
+if (any(table(cv_dat$Pos) < 2)) {
+  stop("At least one Pos level has fewer than two observations.")
+}
+
+set.seed(330)
+
+fold_predictions <- vector("list", n_folds * n_repeats)
+i <- 1
+
+for (repeat_id in seq_len(n_repeats)) {
+  # Assign folds separately within each position category.
+  fold_id <- integer(nrow(cv_dat))
+
+  for (pos_level in levels(cv_dat$Pos)) {
+    rows <- which(cv_dat$Pos == pos_level)
+    fold_id[rows] <- sample(
+      rep(seq_len(n_folds), length.out = length(rows))
+    )
+  }
+
+  for (fold in seq_len(n_folds)) {
+    test_rows <- fold_id == fold
+    train <- cv_dat[!test_rows, , drop = FALSE]
+    test  <- cv_dat[test_rows, , drop = FALSE]
+
+    # Fit the LASSO-selected main-effects linear model.
+    linear_fit <- lm(model_formula, data = train)
+
+    # Fit the random forest.
+    forest_fit <- ranger::ranger(
+      formula = model_formula,
+      data = train,
+      num.trees = 500,
+      seed = 1000 * repeat_id + fold
+    )
+
+    fold_predictions[[i]] <- tibble::tibble(
+      repeat_id = repeat_id,
+      actual = test$log_salary,
+      linear_prediction = predict(linear_fit, newdata = test),
+      forest_prediction = predict(
+        forest_fit,
+        data = test
+      )$predictions
+    )
+
+    i <- i + 1
+  }
+}
+
+# Calculate one RMSE per model for each repeat.
+cv_predictions <- dplyr::bind_rows(fold_predictions)
+
+rmse_by_repeat <- cv_predictions |>
+  dplyr::group_by(repeat_id) |>
+  dplyr::summarise(
+    linear_RMSE = sqrt(mean((actual - linear_prediction)^2)),
+    forest_RMSE = sqrt(mean((actual - forest_prediction)^2)),
+    .groups = "drop"
+  )
+
+# Summarize average performance across the five repeats.
+tibble::tibble(
+  model = c("LASSO-selected linear model", "Random forest"),
+  mean_RMSE = c(
+    mean(rmse_by_repeat$linear_RMSE),
+    mean(rmse_by_repeat$forest_RMSE)
+  ),
+  sd_RMSE = c(
+    sd(rmse_by_repeat$linear_RMSE),
+    sd(rmse_by_repeat$forest_RMSE)
+  )
+)
+
+```
+
+```{r}
+#| results: hide
+# Check 1: Recalculate CV RMSE
+manual_rmse <- vapply(
+  split(cv_predictions, cv_predictions$repeat_id),
+  function(x) {
+    c(
+      linear = sqrt(mean((x$actual - x$linear_prediction)^2)),
+      forest = sqrt(mean((x$actual - x$forest_prediction)^2))
+    )
+  },
+  numeric(2)
+)
+
+manual_mean_rmse <- rowMeans(manual_rmse)
+
+manual_mean_rmse
+
+all.equal(
+  unname(manual_mean_rmse),
+  c(
+    mean(rmse_by_repeat$linear_RMSE),
+    mean(rmse_by_repeat$forest_RMSE)
+  )
+)
+
+# Check 2: Compare with the forest's out of bag RMSE
+oob_forest <- ranger::ranger(
+  formula = model_formula,
+  data = cv_dat,
+  num.trees = 500,
+  oob.error = TRUE,
+  seed = 1330
+)
+
+data.frame(
+  cross_validated_forest_RMSE = mean(rmse_by_repeat$forest_RMSE),
+  out_of_bag_forest_RMSE = sqrt(oob_forest$prediction.error)
+)
 ```
 
 Details are in the [AI-use record](ai-use.qmd).
 
-## What this means
 
-**Answer the research question directly. Distinguish statistical evidence from practical importance, state the most consequential limitations, and suggest one sensible next step. Avoid causal claims unless the study design supports them.**
+## Points, and many other variables, are strongly associated with player salary. 
+
+Scoring was associated with higher salary within seasons. LASSO retained 13 predictors, and allowing the scoring association to vary by age and the three-point association to vary by season modestly improved fit. Using the same 13 predictors, the random forest lowered cross-validated log-salary RMSE by about 8.1% compared with the main-effects linear model. 
+
+A large limitation of this analysis is that the model coefficients chosen to test interaction terms and the random forest regression were chosen explicitly using LASSO, and then compared to the LASSO result. It may be possible to create a model with better fit and predictive power using coefficients that the LASSO regression discarded. Another limitation is that player records could appear in both training and test folds. 
+
+The next steps for this analysis would be to evaluate entirely on held out players, with predictor selection repeated inside the training folds. 
+
 
 ## Data and code
 
-- **Data:** Replace with a working source link or citation and any brief acquisition note needed to reproduce the project.
-- **Repository:** Replace with your repository URL.
-- [AI-use record](ai-use.qmd)
-- **Other sources:** Cite package documentation, articles, code, and other sources that materially informed the work.
+- We used [NBA Player Stats and Salaries, 2010–2025](https://github.com/edwinjeon/NBA-Salary-Prediction/blob/main/data/NBA%20Player%20Stats%20and%20Salaries_2010-2025.csv) from Edwin Jeon’s *NBA Salary Prediction* repository. To reproduce the analysis, download the raw CSV and save it in the same folder as `index.qmd` under its original filename, `NBA Player Stats and Salaries_2010-2025.csv`.
+- https://github.com/dwwaites/NBA-Salary-Stats-Comparison
+- [AI-use record](ai-use.qmd) documents how we used AI and checked its contributions.
+- We used [`glmnet`](https://cran.r-project.org/package=glmnet) for LASSO and cross-validation, [`ranger`](https://cran.r-project.org/package=ranger) for random forest regression and out-of-bag error, [`tidyverse`](https://cran.r-project.org/package=tidyverse) for data preparation and visualization, and [`broom`](https://cran.r-project.org/package=broom) to summarize regression coefficients.
